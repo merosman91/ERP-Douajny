@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام إدارة الدواجن المتكامل | Poultry ERP Master</title>
+    
+    <!-- PWA & Meta -->
+    <meta name="theme-color" content="#0f766e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" id="manifest-placeholder">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: { 
+                        primary: '#0f766e', 
+                        secondary: '#3b82f6', 
+                        danger: '#ef4444', 
+                        warning: '#f59e0b', 
+                        darkbg: '#0f172a', 
+                        darkcard: '#1e293b' 
+                    },
+                    fontFamily: { sans: ['Tajawal', 'sans-serif'] }
+                }
+            }
+        }
+    </script>
+
+    <!-- Assets -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body { 
+            font-family: 'Tajawal', sans-serif; 
+            background-color: #f1f5f9; 
+            color: #334155; 
+            transition: background 0.3s; 
+        }
+        .dark body { 
+            background-color: #0f172a; 
+            color: #e2e8f0; 
+        }
+        
+        /* Screen Transition */
+        .screen { 
+            display: none; 
+            animation: fadeIn 0.3s ease-in-out; 
+            padding-bottom: 80px; 
+        }
+        .screen.active { 
+            display: block; 
+        }
+        @keyframes fadeIn { 
+            from { opacity: 0; transform: translateY(10px); } 
+            to { opacity: 1; transform: translateY(0); } 
+        }
+        
+        /* Floating Nav */
+        .nav-bar { 
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1); 
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        /* Safe Area for Notch Devices */
+        .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        
+        /* Active Navigation */
+        .nav-item.active { color: #0f766e; }
+        .dark .nav-item.active { color: #2dd4bf; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- ================= SCREEN 0: SPLASH SCREEN ================= -->
+    <div id="splashScreen" class="fixed inset-0 z-50 bg-white dark:bg-darkbg flex flex-col items-center justify-center text-primary">
+        <i class="fa-solid fa-feather-pointed text-8xl mb-6 animate-bounce"></i>
+        <h1 class="text-3xl font-black tracking-wider">نظام دواجني</h1>
+        <p class="text-slate-400 dark:text-slate-300 text-sm mt-2">Poultry ERP Master v2.0</p>
+        <div class="mt-8 text-xs text-slate-500 dark:text-slate-400">جاري التحميل...</div>
+    </div>
+
+    <!-- ================= SCREEN 1: LOGIN ================= -->
+    <div id="loginScreen" class="screen flex flex-col items-center justify-center h-full p-6 bg-slate-100 dark:bg-darkbg">
+        <div class="bg-white dark:bg-darkcard p-8 rounded-3xl shadow-xl w-full max-w-sm text-center">
+            <div class="w-20 h-20 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto mb-6 text-3xl">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2 class="text-2xl font-bold mb-2 dark:text-white">تسجيل الدخول</h2>
+            <p class="text-slate-500 dark:text-slate-400 text-sm mb-8">أدخل رمز الدخول للمتابعة</p>
+            
+            <div class="flex gap-3 justify-center mb-6" dir="ltr">
+                <input type="password" id="pinInput" maxlength="4" class="w-16 h-16 text-center text-2xl font-bold border-2 border-slate-200 dark:border-slate-700 rounded-xl focus:border-primary focus:ring-2 focus:ring-primary/30 outline-none dark:bg-slate-800 dark:text-white" placeholder="••••" autocomplete="off">
+            </div>
+            <button onclick="attemptLogin()" class="w-full bg-primary hover:bg-teal-700 text-white py-3 rounded-xl font-bold shadow-lg shadow-primary/30 transition-colors">دخول</button>
+            <p class="mt-4 text-xs text-slate-400 dark:text-slate-500">الرمز الافتراضي: 1234</p>
+        </div>
+    </div>
+
+    <!-- ================= APP CONTAINER (Screens 2-12) ================= -->
+    <div id="appContainer" class="hidden flex-1 flex flex-col overflow-hidden">
+        
+        <!-- Header -->
+        <header class="bg-white dark:bg-darkcard shadow-sm px-4 py-3 flex justify-between items-center z-20">
+            <h1 id="headerTitle" class="text-xl font-bold text-primary dark:text-teal-300">الرئيسية</h1>
+            <div class="flex gap-3">
+                <button onclick="router('notifications')" class="relative w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="notifBadge" class="hidden absolute -top-1 -right-1 w-3 h-3 bg-red-500 rounded-full border-2 border-white dark:border-darkcard"></span>
+                </button>
+                <button onclick="router('settings')" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                    <i class="fa-solid fa-cog"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main id="mainContent" class="flex-1 overflow-y-auto p-4 scroll-smooth bg-slate-50 dark:bg-darkbg/50"></main>
+
+        <!-- Bottom Navigation (Level 1) -->
+        <nav id="mainNav" class="nav-bar bg-white dark:bg-darkcard fixed bottom-0 w-full h-16 flex justify-around items-center z-30 pb-safe border-t border-slate-200 dark:border-slate-800">
+            <button onclick="router('dashboard')" class="nav-item flex flex-col items-center text-slate-400 hover:text-primary dark:hover:text-teal-300 transition-colors" data-target="dashboard">
+                <i class="fa-solid fa-home text-xl mb-1"></i>
+                <span class="text-[10px]">الرئيسية</span>
+            </button>
+            
+            <button onclick="router('flocks')" class="nav-item flex flex-col items-center text-slate-400 hover:text-primary dark:hover:text-teal-300 transition-colors" data-target="flocks">
+                <i class="fa-solid fa-list-ul text-xl mb-1"></i>
+                <span class="text-[10px]">الدفعات</span>
+            </button>
+            
+            <button onclick="router('inventory')" class="nav-item flex flex-col items-center text-slate-400 hover:text-primary dark:hover:text-teal-300 transition-colors" data-target="inventory">
+                <i class="fa-solid fa-boxes-stacked text-xl mb-1"></i>
+                <span class="text-[10px]">المخزون</span>
+            </button>
+            
+            <button onclick="router('addFlock')" class="relative -top-5 bg-primary hover:bg-teal-700 text-white w-14 h-14 rounded-full shadow-lg shadow-primary/40 flex items-center justify-center text-2xl border-4 border-white dark:border-darkbg transition-colors transform hover:scale-105">
+                <i class="fa-solid fa-plus"></i>
+            </button>
+            
+            <button onclick="router('reports')" class="nav-item flex flex-col items-center text-slate-400 hover:text-primary dark:hover:text-teal-300 transition-colors" data-target="reports">
+                <i class="fa-solid fa-chart-pie text-xl mb-1"></i>
+                <span class="text-[10px]">التقارير</span>
+            </button>
+            
+            <button onclick="router('environment')" class="nav-item flex flex-col items-center text-slate-400 hover:text-primary dark:hover:text-teal-300 transition-colors" data-target="environment">
+                <i class="fa-solid fa-temperature-half text-xl mb-1"></i>
+                <span class="text-[10px]">البيئة</span>
+            </button>
+        </nav>
+
+        <!-- Back Button (Contextual Nav) -->
+        <button id="backBtn" onclick="goBack()" class="fixed top-4 left-4 z-40 w-10 h-10 bg-white dark:bg-darkcard rounded-full shadow-md flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors hidden">
+            <i class="fa-solid fa-arrow-right"></i>
+        </button>
+    </div>
+
+    <!-- ================= JS LOGIC ================= -->
+    <script>
+        // --- 1. CENTRAL STATE (DATABASE) ---
+        const state = {
+            config: {
+                pin: '1234',
+                units: { weight: 'kg', water: 'l', temp: 'c' },
+                currency: 'SAR',
+                notificationsEnabled: true,
+                darkMode: true
+            },
+            flocks: [
+                { 
+                    id: 1, 
+                    name: 'دفعة يناير 24', 
+                    breed: 'Ross 308', 
+                    startDate: '2024-01-01', 
+                    count: 5000, 
+                    initialCount: 5000,
+                    cost: 10, 
+                    status: 'active', 
+                    weight: 0,
+                    weightRecords: [],
+                    mortality: 50
+                },
+                { 
+                    id: 2, 
+                    name: 'دفعة فبراير 24', 
+                    breed: 'Cobb 500', 
+                    startDate: '2024-02-15', 
+                    count: 3000,
+                    initialCount: 3000,
+                    cost: 12, 
+                    status: 'active', 
+                    weight: 0,
+                    weightRecords: [],
+                    mortality: 30
+                }
+            ],
+            health: [
+                { id: 1, flockId: 1, name: 'لقاح نيوكاسل', date: '2024-01-05', type: 'vaccine' },
+                { id: 2, flockId: 1, name: 'لقاح التهاب الشعب', date: '2024-01-12', type: 'vaccine' }
+            ],
+            feed: [
+                { id: 1, flockId: 1, amount: 500, date: '2024-01-20', type: 'starter' },
+                { id: 2, flockId: 1, amount: 800, date: '2024-01-25', type: 'starter' },
+                { id: 3, flockId: 2, amount: 300, date: '2024-02-20', type: 'starter' }
+            ],
+            water: [
+                { id: 1, flockId: 1, amount: 1000, date: '2024-01-20' },
+                { id: 2, flockId: 2, amount: 600, date: '2024-02-20' }
+            ],
+            environment: {
+                temp: 25, 
+                humidity: 60, 
+                co2: 400,
+                history: Array.from({length: 7}, (_, i) => ({ 
+                    day: i+1, 
+                    temp: 22 + Math.random()*3, 
+                    humidity: 50 + Math.random()*10 
+                }))
+            },
+            
+            // --- جديد: بيانات المخزون ---
+            inventory: [
+                { id: 1, name: 'علف مبدئي (Starter)', qty: 2000, unit: 'كجم', minStock: 500, price: 2.5 },
+                { id: 2, name: 'علف نهائي (Finisher)', qty: 5000, unit: 'كجم', minStock: 1000, price: 2.3 },
+                { id: 3, name: 'فيتامينات متعددة', qty: 50, unit: 'عبوة', minStock: 10, price: 15 },
+                { id: 4, name: 'لقاح نيوكاسل', qty: 100, unit: 'جرعة', minStock: 20, price: 0.5 },
+                { id: 5, name: 'مطهر حظائر', qty: 25, unit: 'لتر', minStock: 5, price: 8 }
+            ],
+
+            // --- جديد: منحنيات النمو القياسية (لمحاكاة المقارنة) ---
+            standardCurves: {
+                'Ross 308': [40, 80, 130, 190, 250, 320, 400, 480, 560, 640, 720, 810, 900, 990, 1080, 1170, 1260, 1350, 1440, 1530, 1620, 1710, 1800, 1890, 1980, 2070, 2160, 2250, 2340, 2430, 2520, 2610, 2700, 2790, 2880, 2970, 3060, 3150, 3240, 3330, 3420],
+                'Cobb 500': [42, 85, 135, 200, 260, 330, 410, 490, 570, 650, 730, 820, 910, 1000, 1090, 1180, 1270, 1360, 1450, 1540, 1630, 1720, 1810, 1900, 1990, 2080, 2170, 2260, 2350, 2440, 2530, 2620, 2710, 2800, 2890, 2980, 3070, 3160, 3250, 3340, 3430],
+                'Hubbard': [38, 78, 125, 185, 240, 310, 390, 470, 550, 630, 710, 800, 890, 980, 1070, 1160, 1250, 1340, 1430, 1520, 1610, 1700, 1790, 1880, 1970, 2060, 2150, 2240, 2330, 2420, 2510, 2600, 2690, 2780, 2870, 2960, 3050, 3140, 3230, 3320, 3410]
+            },
+            
+            notifications: [
+                { id: 1, title: 'تنبيه بيئة', message: 'درجة الحرارة مرتفعة في الحظيرة الرئيسية', type: 'warning', time: '10:30', read: false },
+                { id: 2, title: 'المخزون', message: 'كمية الفيتامينات قاربت على النفاد', type: 'danger', time: 'أمس', read: false }
+            ],
+            
+            currentFlockId: null
+        };
+
+        let historyStack = [];
+        let currentChart = null;
+
+        // --- 2. INIT & SPLASH ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // تحميل البيانات المحفوظة
+            loadSavedData();
+            
+            // تطبيق الوضع الداكن/فاتح
+            if (state.config.darkMode) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            
+            setTimeout(() => {
+                document.getElementById('splashScreen').style.opacity = '0';
+                document.getElementById('splashScreen').style.transition = 'opacity 0.5s';
+                
+                setTimeout(() => {
+                    document.getElementById('splashScreen').style.display = 'none';
+                    const logged = localStorage.getItem('poultry_login');
+                    if(logged) {
+                        startApp();
+                    } else {
+                        document.getElementById('loginScreen').classList.add('active');
+                        document.getElementById('pinInput').focus();
+                    }
+                }, 500);
+            }, 2000);
+            
+            // إضافة مستمع للأدخال التلقائي للرقم السري
+            document.getElementById('pinInput')?.addEventListener('input', (e) => {
+                if (e.target.value.length === 4) {
+                    attemptLogin();
+                }
+            });
+        });
+
+        function attemptLogin() {
+            const input = document.getElementById('pinInput').value;
+            if(input === state.config.pin) {
+                localStorage.setItem('poultry_login', 'true');
+                document.getElementById('loginScreen').classList.remove('active');
+                startApp();
+                saveData();
+            } else {
+                alert('رمز الدخول غير صحيح!');
+                document.getElementById('pinInput').value = '';
+                document.getElementById('pinInput').focus();
+            }
+        }
+
+        function startApp() {
+            document.getElementById('appContainer').classList.remove('hidden');
+            updateNotificationBadge();
+            router('dashboard');
+        }
+
+        // --- 3. ANALYTICS ENGINE (محرك الحسابات) ---
+        function calculateFlockKPIs(flockId) {
+            const flock = state.flocks.find(f => f.id === flockId);
+            if(!flock) return null;
+
+            // 1. معدل النفوق (Mortality Rate)
+            const initialCount = flock.initialCount || flock.count;
+            const currentCount = flock.count;
+            const mortalityCount = initialCount - currentCount;
+            const mortalityRate = initialCount > 0 ? ((mortalityCount / initialCount) * 100).toFixed(2) : 0;
+
+            // 2. البيانات التاريخية (محاكاة للرسم البياني)
+            const currentAge = Math.floor((new Date() - new Date(flock.startDate)) / (1000 * 60 * 60 * 24));
+            
+            // استخراج منحنى السلالة المختارة
+            const breedCurve = state.standardCurves[flock.breed] || [];
+            const expectedWeight = breedCurve[currentAge - 1] || 0; // بالجرام
+
+            // 3. إجمالي التكاليف
+            const chickCost = flock.initialCount * flock.cost;
+            const feedCost = state.feed.filter(f => f.flockId === flockId)
+                .reduce((total, feed) => total + (feed.amount * 2), 0); // نفترض سعر الكيلو 2
+            const healthCost = state.health.filter(h => h.flockId === flockId)
+                .reduce((total, health) => total + 50, 0); // تكلفة تقديرية لكل تطعيم
+            
+            const totalCost = chickCost + feedCost + healthCost;
+
+            // 4. الوزن الإجمالي المنتج (محاكاة بناءً على العمر)
+            const avgWeight = (expectedWeight / 1000) * 0.95; // 95% من الوزن المتوقع
+            const totalWeightProduced = currentCount * avgWeight;
+
+            // 5. تكلفة الكيلو المنتج (Cost per Kg)
+            const costPerKg = totalWeightProduced > 0 ? (totalCost / totalWeightProduced).toFixed(2) : 0;
+
+            // 6. معامل التحويل الغذائي (FCR)
+            const totalFeedKg = state.feed.filter(f => f.flockId === flockId)
+                .reduce((total, feed) => total + parseFloat(feed.amount), 0);
+            
+            const weightGain = totalWeightProduced; // في حالات حقيقية، يجب حساب الوزن المكتسب
+            const fcr = weightGain > 0 ? (totalFeedKg / weightGain).toFixed(2) : 0;
+
+            // 7. الربح/الخسارة (محاكاة بسيطة)
+            const sellingPricePerKg = 18; // سعر البيع لكل كيلو
+            const revenue = totalWeightProduced * sellingPricePerKg;
+            const profit = revenue - totalCost;
+
+            // 8. بيانات الوزن الفعلي (محاكاة)
+            const actualWeights = [];
+            for(let i = 1; i <= currentAge; i++) {
+                const exp = breedCurve[i-1] || 0;
+                // محاكاة تقلب طفيف في الوزن الفعلي
+                const variation = 0.9 + (Math.random() * 0.2); // بين 90% و 110%
+                actualWeights.push((exp * variation) / 1000); // تحويل لكجم
+            }
+
+            return {
+                flockName: flock.name,
+                mortalityRate: parseFloat(mortalityRate),
+                fcr: parseFloat(fcr),
+                expectedWeight: (expectedWeight / 1000).toFixed(2),
+                actualWeights: actualWeights,
+                costPerKg: parseFloat(costPerKg),
+                profit: profit,
+                totalCost: totalCost,
+                revenue: revenue,
+                currentAge: currentAge,
+                breedCurve: breedCurve.slice(0, currentAge),
+                breed: flock.breed,
+                currentCount: currentCount,
+                mortalityCount: mortalityCount
+            };
+        }
+
+        // --- 4. ROUTER SYSTEM ---
+        function router(screenId, params = {}) {
+            const container = document.getElementById('mainContent');
+            const header = document.getElementById('headerTitle');
+            const backBtn = document.getElementById('backBtn');
+            const mainNav = document.getElementById('mainNav');
+
+            // تخزين الشاشة الحالية في السجل
+            if (screenId !== 'back') {
+                historyStack.push({
+                    screen: screenId,
+                    params: params,
+                    time: new Date().getTime()
+                });
+            }
+
+            // Hide all screens
+            document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+            
+            // Manage Navigation UI
+            const topLevelScreens = ['dashboard', 'flocks', 'reports', 'environment', 'notifications', 'settings', 'addFlock', 'inventory'];
+            const isTopLevel = topLevelScreens.includes(screenId);
+            
+            if (isTopLevel) {
+                mainNav.classList.remove('hidden');
+                backBtn.classList.add('hidden');
+                updateNavActive(screenId);
+            } else {
+                mainNav.classList.add('hidden');
+                backBtn.classList.remove('hidden');
+            }
+
+            // Update Context
+            if (params.flockId) {
+                state.currentFlockId = params.flockId;
+            }
+
+            // تدمير الرسم البياني الحالي إذا كان موجوداً
+            if (currentChart) {
+                currentChart.destroy();
+                currentChart = null;
+            }
+
+            // Render Screen
+            switch(screenId) {
+                case 'dashboard': 
+                    renderDashboard(container); 
+                    header.innerText = 'لوحة المعلومات'; 
+                    break;
+                case 'flocks': 
+                    renderFlocks(container); 
+                    header.innerText = 'إدارة الدفعات'; 
+                    break;
+                case 'addFlock': 
+                    renderAddFlock(container); 
+                    header.innerText = 'دفعة جديدة'; 
+                    break;
+                case 'flockDetails': 
+                    renderFlockDetails(container); 
+                    header.innerText = 'تفاصيل الدفعة'; 
+                    break;
+                case 'feed': 
+                    renderFeed(container); 
+                    header.innerText = 'إدارة التغذية'; 
+                    break;
+                case 'water': 
+                    renderWater(container); 
+                    header.innerText = 'إدارة المياه'; 
+                    break;
+                case 'environment': 
+                    renderEnvironment(container); 
+                    header.innerText = 'البيئة'; 
+                    break;
+                case 'health': 
+                    renderHealth(container); 
+                    header.innerText = 'السجل الصحي'; 
+                    break;
+                case 'inventory':
+                    renderInventory(container);
+                    header.innerText = 'المخزون العام';
+                    break;
+                case 'reports': 
+                    renderReports(container); 
+                    header.innerText = 'التقارير والتحليل'; 
+                    break;
+                case 'notifications': 
+                    renderNotifications(container); 
+                    header.innerText = 'التنبيهات'; 
+                    break;
+                case 'settings': 
+                    renderSettings(container); 
+                    header.innerText = 'الإعدادات'; 
+                    break;
+            }
+        }
+
+        function updateNavActive(target) {
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                btn.classList.remove('text-primary', 'dark:text-teal-300');
+                btn.classList.add('text-slate-400');
+                if(btn.dataset.target === target) {
+                    btn.classList.add('text-primary', 'dark:text-teal-300');
+                    btn.classList.remove('text-slate-400');
+                }
+            });
+        }
+
+        function goBack() {
+            if (historyStack.length > 1) {
+                historyStack.pop(); // إزالة الشاشة الحالية
+                const prevScreen = historyStack.pop(); // الحصول على الشاشة السابقة
+                if (prevScreen) {
+                    router(prevScreen.screen, prevScreen.params);
+                }
+            } else {
+                router('dashboard');
+            }
+        }
+
+        // --- 5. SCREEN RENDERERS ---
+
+        // SCREEN 2: DASHBOARD
+        function renderDashboard(c) {
+            const activeFlocks = state.flocks.filter(f => f.status === 'active');
+            const totalBirds = activeFlocks.reduce((a, f) => a + f.count, 0);
+            const totalInitialBirds = activeFlocks.reduce((a, f) => a + (f.initialCount || f.count), 0);
+            const totalMortality = totalInitialBirds - totalBirds;
+            const mortalityRate = totalInitialBirds > 0 ? ((totalMortality / totalInitialBirds) * 100).toFixed(1) : 0;
+            
+            // حساب إجمالي العلف المستهلك
+            const totalFeed = state.feed.reduce((a, f) => a + f.amount, 0);
+            
+            // حساب المخزون المنخفض
+            const lowInventory = state.inventory.filter(item => item.qty <= item.minStock).length;
+            
+            c.innerHTML = `
+                <div class="screen active space-y-6">
+                    <!-- Quick KPIs -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm border-r-4 border-primary hover:shadow-md transition-shadow cursor-pointer" onclick="router('flocks')">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">عدد الطيور النشطة</p>
+                            <h3 class="text-2xl font-bold dark:text-white">${totalBirds.toLocaleString()}</h3>
+                            <p class="text-xs text-red-500 mt-1">نفوق: ${totalMortality} (${mortalityRate}%)</p>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm border-r-4 border-secondary hover:shadow-md transition-shadow cursor-pointer" onclick="router('environment')">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">درجة الحرارة</p>
+                            <h3 class="text-2xl font-bold text-blue-500">${state.environment.temp}°C</h3>
+                            <p class="text-xs ${state.environment.temp > 26 ? 'text-red-500' : 'text-green-500'}">${state.environment.temp > 26 ? 'مرتفعة' : 'مثالية'}</p>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm border-r-4 border-warning hover:shadow-md transition-shadow cursor-pointer" onclick="router('inventory')">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">إجمالي العلف</p>
+                            <h3 class="text-2xl font-bold text-orange-500">${totalFeed} كجم</h3>
+                            <p class="text-xs ${lowInventory > 0 ? 'text-red-500' : 'text-green-500'}">${lowInventory > 0 ? lowInventory + ' صنف منخفض' : 'المخزون جيد'}</p>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm border-r-4 border-danger hover:shadow-md transition-shadow cursor-pointer" onclick="router('notifications')">
+                            <p class="text-xs text-slate-500 dark:text-slate-400">التنبيهات النشطة</p>
+                            <h3 class="text-2xl font-bold text-red-500">${state.notifications.filter(n => !n.read).length}</h3>
+                            <p class="text-xs text-slate-400">انقر للعرض</p>
+                        </div>
+                    </div>
+
+                    <!-- Charts Integration -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-center mb-4">
+                            <h4 class="font-bold dark:text-white">تغيرات الحرارة (آخر 7 أيام)</h4>
+                            <button onclick="simulateSensor()" class="text-xs bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-600">تحديث</button>
+                        </div>
+                        <canvas id="envChart" height="200"></canvas>
+                    </div>
+
+                    <!-- Active Flocks List (Mini) -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                        <div class="flex justify-between items-center mb-3">
+                            <h4 class="font-bold dark:text-white">الدفعات النشطة</h4>
+                            <span class="text-xs text-primary font-bold">${activeFlocks.length} دفعة</span>
+                        </div>
+                        <div class="space-y-2">
+                            ${activeFlocks.map(f => {
+                                const age = Math.floor((new Date() - new Date(f.startDate)) / (1000 * 60 * 60 * 24));
+                                const mortality = f.initialCount ? ((f.initialCount - f.count) / f.initialCount * 100).toFixed(1) : 0;
+                                return `
+                                <div onclick="router('flockDetails', {flockId: ${f.id}})" class="p-3 rounded-lg flex justify-between cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors border border-slate-100 dark:border-slate-800">
+                                    <div>
+                                        <p class="font-bold text-sm dark:text-white">${f.name}</p>
+                                        <p class="text-xs text-slate-500">${f.breed} • عمر ${age} يوم</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <span class="text-xs bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-300 px-2 py-1 rounded">${f.count} طائر</span>
+                                        <p class="text-xs text-red-500 mt-1">نفوق ${mortality}%</p>
+                                    </div>
+                                </div>
+                            `}).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // رسم مخطط الحرارة
+            setTimeout(() => renderEnvChart('envChart'), 100);
+        }
+
+        // SCREEN 3: FLOCKS LIST
+        function renderFlocks(c) {
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <div class="flex gap-2">
+                        <input type="text" id="searchInput" placeholder="بحث باسم الدفعة أو السلالة..." class="flex-1 bg-white dark:bg-darkcard p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary">
+                        <button onclick="searchFlocks()" class="bg-primary text-white px-4 rounded-xl hover:bg-teal-700 transition-colors">
+                            <i class="fa-solid fa-search"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="flex gap-2 mb-4 overflow-x-auto pb-2">
+                        <button onclick="filterFlocks('all')" class="px-3 py-1 rounded-full bg-primary text-white text-sm whitespace-nowrap">الكل</button>
+                        <button onclick="filterFlocks('active')" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm whitespace-nowrap hover:bg-slate-200 dark:hover:bg-slate-700">النشطة</button>
+                        <button onclick="filterFlocks('completed')" class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm whitespace-nowrap hover:bg-slate-200 dark:hover:bg-slate-700">المكتملة</button>
+                    </div>
+                    
+                    <div id="flocksContainer">
+                        ${renderFlocksList(state.flocks)}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderFlocksList(flocks) {
+            return flocks.map(f => {
+                const age = Math.floor((new Date() - new Date(f.startDate)) / (1000 * 60 * 60 * 24));
+                const mortality = f.initialCount ? ((f.initialCount - f.count) / f.initialCount * 100).toFixed(1) : 0;
+                const feedUsed = state.feed.filter(feed => feed.flockId === f.id)
+                    .reduce((total, feed) => total + feed.amount, 0);
+                
+                return `
+                <div onclick="router('flockDetails', {flockId: ${f.id}})" class="bg-white dark:bg-darkcard p-5 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 cursor-pointer hover:shadow-md transition-shadow mb-3">
+                    <div class="flex justify-between items-start mb-2">
+                        <div>
+                            <h3 class="font-bold text-lg dark:text-white">${f.name}</h3>
+                            <p class="text-xs text-slate-500">${f.breed} • عمر ${age} يوم</p>
+                        </div>
+                        <span class="px-2 py-1 rounded text-xs font-bold ${f.status === 'active' ? 'bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-300' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}">
+                            ${f.status === 'active' ? 'جارية' : 'مكتملة'}
+                        </span>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-3 mt-4">
+                        <div class="text-center p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                            <p class="text-xs text-slate-500">العدد</p>
+                            <p class="font-bold text-sm dark:text-white">${f.count.toLocaleString()}</p>
+                            <p class="text-xs text-red-500">${mortality}% نفوق</p>
+                        </div>
+                        <div class="text-center p-2 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                            <p class="text-xs text-slate-500">العلف المستهلك</p>
+                            <p class="font-bold text-sm dark:text-white">${feedUsed} كجم</p>
+                            <p class="text-xs text-blue-500">${feedUsed > 0 ? (feedUsed / f.count).toFixed(2) : 0} كجم/طائر</p>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between text-sm font-bold text-slate-600 dark:text-slate-300 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                        <span><i class="fa-solid fa-calendar"></i> بدأت: ${new Date(f.startDate).toLocaleDateString('ar-EG')}</span>
+                        <span><i class="fa-solid fa-money-bill"></i> تكلفة: ${(f.count * f.cost).toLocaleString()} ${state.config.currency}</span>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        }
+
+        function searchFlocks() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = state.flocks.filter(f => 
+                f.name.toLowerCase().includes(searchTerm) || 
+                f.breed.toLowerCase().includes(searchTerm)
+            );
+            document.getElementById('flocksContainer').innerHTML = renderFlocksList(filtered);
+        }
+
+        function filterFlocks(status) {
+            let filtered = state.flocks;
+            if (status === 'active') {
+                filtered = state.flocks.filter(f => f.status === 'active');
+            } else if (status === 'completed') {
+                filtered = state.flocks.filter(f => f.status === 'completed');
+            }
+            document.getElementById('flocksContainer').innerHTML = renderFlocksList(filtered);
+        }
+
+        // SCREEN 4: ADD FLOCK
+        function renderAddFlock(c) {
+            const today = new Date().toISOString().split('T')[0];
+            const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+            
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <div class="bg-white dark:bg-darkcard p-6 rounded-2xl shadow-sm space-y-4">
+                        <h3 class="font-bold text-xl dark:text-white mb-2">إضافة دفعة جديدة</h3>
+                        
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">اسم الدفعة *</label>
+                                <input id="fName" type="text" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary" placeholder="مثال: دفعة الربيع 2024" required>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">السلالة *</label>
+                                <select id="fBreed" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary">
+                                    <option value="Ross 308">Ross 308</option>
+                                    <option value="Cobb 500">Cobb 500</option>
+                                    <option value="Hubbard">Hubbard</option>
+                                </select>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">تاريخ البدء *</label>
+                                <input id="fStart" type="date" value="${today}" max="${tomorrow}" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary">
+                            </div>
+                            
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">عدد الطيور *</label>
+                                    <input id="fCount" type="number" min="100" step="100" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary" placeholder="مثال: 5000" required>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">سعر الطائر (${state.config.currency}) *</label>
+                                    <input id="fCost" type="number" min="0.1" step="0.1" class="w-full p-3 bg-slate-50 dark:bg-slate-800 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary" placeholder="مثال: 10" required>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <button onclick="saveFlock()" class="w-full bg-primary hover:bg-teal-700 text-white py-3 rounded-xl font-bold shadow-lg shadow-primary/30 mt-4 transition-colors">
+                            <i class="fa-solid fa-save ml-2"></i> حفظ الدفعة
+                        </button>
+                    </div>
+                    
+                    <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-200 dark:border-blue-800">
+                        <h4 class="font-bold text-blue-700 dark:text-blue-300 mb-2"><i class="fa-solid fa-lightbulb ml-2"></i> معلومات مفيدة</h4>
+                        <ul class="text-sm text-blue-600 dark:text-blue-400 space-y-1">
+                            <li>• سلالة Ross 308: نمو سريع، تحويل غذائي ممتاز</li>
+                            <li>• سلالة Cobb 500: مقاومة عالية للأمراض</li>
+                            <li>• المعدل الطبيعي للنفوق: 3-5% في الدورة الكاملة</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 5: FLOCK DETAILS (HUB)
+        function renderFlockDetails(c) {
+            const flock = state.flocks.find(f => f.id === state.currentFlockId);
+            if(!flock) return router('flocks');
+
+            const age = Math.floor((new Date() - new Date(flock.startDate)) / (1000 * 60 * 60 * 24));
+            const mortality = flock.initialCount ? ((flock.initialCount - flock.count) / flock.initialCount * 100).toFixed(1) : 0;
+            const feedUsed = state.feed.filter(f => f.flockId === flock.id)
+                .reduce((total, f) => total + f.amount, 0);
+            const waterUsed = state.water.filter(w => w.flockId === flock.id)
+                .reduce((total, w) => total + w.amount, 0);
+            
+            // تحليل البيانات الصحية
+            const healthRecords = state.health.filter(h => h.flockId === flock.id);
+            const lastVaccine = healthRecords.length > 0 ? 
+                healthRecords[healthRecords.length - 1] : null;
+
+            c.innerHTML = `
+                <div class="screen active space-y-6">
+                    <!-- Header Info -->
+                    <div class="bg-gradient-to-l from-teal-600 to-teal-800 p-6 rounded-2xl text-white shadow-lg">
+                        <h2 class="text-2xl font-bold mb-2">${flock.name}</h2>
+                        <div class="flex justify-between text-teal-100 text-sm">
+                            <span><i class="fa-solid fa-dna ml-1"></i> ${flock.breed}</span>
+                            <span><i class="fa-solid fa-calendar ml-1"></i> ${age} يوم</span>
+                            <span><i class="fa-solid fa-feather ml-1"></i> ${flock.count.toLocaleString()} طائر</span>
+                        </div>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">النفوق</p>
+                            <h3 class="text-xl font-bold ${parseFloat(mortality) > 5 ? 'text-red-500' : 'text-green-500'}">${mortality}%</h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">العلف المستهلك</p>
+                            <h3 class="text-xl font-bold text-orange-500">${feedUsed} كجم</h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">الماء المستهلك</p>
+                            <h3 class="text-xl font-bold text-blue-500">${waterUsed} لتر</h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">آخر تطعيم</p>
+                            <h3 class="text-xl font-bold text-purple-500">${lastVaccine ? lastVaccine.name : 'لا يوجد'}</h3>
+                        </div>
+                    </div>
+
+                    <!-- Grid Navigation to Sub-Screens -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div onclick="router('feed')" class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center cursor-pointer hover:shadow-md transition-shadow border border-slate-200 dark:border-slate-700">
+                            <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900 text-orange-600 dark:text-orange-300 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <i class="fa-solid fa-wheat-awn text-xl"></i>
+                            </div>
+                            <p class="font-bold dark:text-white">التغذية</p>
+                            <p class="text-xs text-slate-500">إدارة العلف</p>
+                        </div>
+                        
+                        <div onclick="router('water')" class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center cursor-pointer hover:shadow-md transition-shadow border border-slate-200 dark:border-slate-700">
+                            <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <i class="fa-solid fa-glass-water text-xl"></i>
+                            </div>
+                            <p class="font-bold dark:text-white">المياه</p>
+                            <p class="text-xs text-slate-500">الاستهلاك</p>
+                        </div>
+                        
+                        <div onclick="router('environment')" class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center cursor-pointer hover:shadow-md transition-shadow border border-slate-200 dark:border-slate-700">
+                            <div class="w-12 h-12 bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <i class="fa-solid fa-temperature-arrow-up text-xl"></i>
+                            </div>
+                            <p class="font-bold dark:text-white">البيئة</p>
+                            <p class="text-xs text-slate-500">التهوية والحرارة</p>
+                        </div>
+                        
+                        <div onclick="router('health')" class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center cursor-pointer hover:shadow-md transition-shadow border border-slate-200 dark:border-slate-700">
+                            <div class="w-12 h-12 bg-green-100 dark:bg-green-900 text-green-600 dark:text-green-300 rounded-full flex items-center justify-center mx-auto mb-2">
+                                <i class="fa-solid fa-staff-snake text-xl"></i>
+                            </div>
+                            <p class="font-bold dark:text-white">السجل الصحي</p>
+                            <p class="text-xs text-slate-500">التطعيمات</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Action Buttons -->
+                    <div class="flex gap-2">
+                        <button onclick="markFlockCompleted(${flock.id})" class="flex-1 bg-green-500 hover:bg-green-600 text-white py-2 rounded-lg font-bold transition-colors">
+                            <i class="fa-solid fa-flag-checkered ml-2"></i> إنهاء الدورة
+                        </button>
+                        <button onclick="deleteFlock(${flock.id})" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-2 rounded-lg font-bold transition-colors">
+                            <i class="fa-solid fa-trash ml-2"></i> حذف
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 6: FEED MANAGEMENT
+        function renderFeed(c) {
+            const flock = state.flocks.find(f => f.id === state.currentFlockId);
+            if(!flock) return router('flocks');
+
+            const feedLogs = state.feed.filter(f => f.flockId === state.currentFlockId).slice(-10).reverse();
+            const totalFeed = feedLogs.reduce((total, log) => total + log.amount, 0);
+            const avgDailyFeed = feedLogs.length > 0 ? (totalFeed / feedLogs.length).toFixed(1) : 0;
+
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Current Flock Info -->
+                    <div class="bg-gradient-to-l from-orange-500 to-orange-700 p-4 rounded-xl text-white">
+                        <h3 class="font-bold text-lg mb-1">${flock.name}</h3>
+                        <p class="text-sm text-orange-100">إجمالي العلف المستهلك: <span class="font-bold">${totalFeed} كجم</span></p>
+                        <p class="text-xs text-orange-200">متوسط الاستهلاك اليومي: ${avgDailyFeed} كجم</p>
+                    </div>
+
+                    <!-- Add Feed Form -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold dark:text-white">تسجيل علف جديد</h3>
+                            <span class="text-xs text-slate-500">الوحدة: ${state.config.units.weight}</span>
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">الكمية (كجم) *</label>
+                                <input id="feedAmount" type="number" min="1" step="0.5" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-orange-500" placeholder="أدخل الكمية">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">نوع العلف</label>
+                                <select id="feedType" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-orange-500">
+                                    <option value="starter">علف مبدئي (Starter)</option>
+                                    <option value="grower">علف نامي (Grower)</option>
+                                    <option value="finisher">علف نهائي (Finisher)</option>
+                                </select>
+                            </div>
+                            <button onclick="addFeedLog()" class="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-orange-500/30 transition-colors">
+                                <i class="fa-solid fa-plus ml-2"></i> إضافة تسجيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Feed History -->
+                    <div>
+                        <h4 class="font-bold dark:text-white mb-3">السجل الأخير</h4>
+                        <div class="space-y-2">
+                            ${feedLogs.length > 0 ? feedLogs.map(log => `
+                                <div class="bg-white dark:bg-darkcard p-3 rounded-lg flex justify-between items-center dark:text-white border border-slate-100 dark:border-slate-800">
+                                    <div>
+                                        <p class="font-bold">${log.amount} كجم</p>
+                                        <p class="text-xs text-slate-500">${log.type === 'starter' ? 'مبدئي' : log.type === 'grower' ? 'نامي' : 'نهائي'}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm">${log.date}</p>
+                                        <p class="text-xs text-slate-500">${new Date(log.date).toLocaleDateString('ar-EG')}</p>
+                                    </div>
+                                </div>
+                            `).join('') : `
+                                <div class="bg-white dark:bg-darkcard p-6 rounded-lg text-center text-slate-400 dark:text-slate-500">
+                                    <i class="fa-solid fa-wheat-awn text-3xl mb-2"></i>
+                                    <p>لا توجد سجلات تغذية</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 7: WATER MANAGEMENT
+        function renderWater(c) {
+            const flock = state.flocks.find(f => f.id === state.currentFlockId);
+            if(!flock) return router('flocks');
+
+            const waterLogs = state.water.filter(w => w.flockId === state.currentFlockId).slice(-10).reverse();
+            const totalWater = waterLogs.reduce((total, log) => total + log.amount, 0);
+
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Current Flock Info -->
+                    <div class="bg-gradient-to-l from-blue-500 to-blue-700 p-4 rounded-xl text-white">
+                        <h3 class="font-bold text-lg mb-1">${flock.name}</h3>
+                        <p class="text-sm text-blue-100">إجمالي المياه المستهلكة: <span class="font-bold">${totalWater} لتر</span></p>
+                        <p class="text-xs text-blue-200">متوسط الاستهلاك: ${flock.count > 0 ? (totalWater / flock.count).toFixed(2) : 0} لتر/طائر</p>
+                    </div>
+
+                    <!-- Add Water Form -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold dark:text-white">تسجيل استهلاك مياه</h3>
+                            <span class="text-xs text-slate-500">الوحدة: لتر</span>
+                        </div>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">الكمية (لتر) *</label>
+                                <input id="waterAmount" type="number" min="1" step="10" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-blue-500" placeholder="أدخل الكمية">
+                            </div>
+                            <button onclick="addWaterLog()" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-blue-500/30 transition-colors">
+                                <i class="fa-solid fa-plus ml-2"></i> إضافة تسجيل
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Water History -->
+                    <div>
+                        <h4 class="font-bold dark:text-white mb-3">سجل الاستهلاك</h4>
+                        <div class="space-y-2">
+                            ${waterLogs.length > 0 ? waterLogs.map(log => `
+                                <div class="bg-white dark:bg-darkcard p-3 rounded-lg flex justify-between items-center dark:text-white border border-slate-100 dark:border-slate-800">
+                                    <div>
+                                        <p class="font-bold">${log.amount} لتر</p>
+                                        <p class="text-xs text-blue-500">${(log.amount / flock.count).toFixed(2)} لتر/طائر</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <p class="text-sm">${log.date}</p>
+                                        <p class="text-xs text-slate-500">${new Date(log.date).toLocaleDateString('ar-EG')}</p>
+                                    </div>
+                                </div>
+                            `).join('') : `
+                                <div class="bg-white dark:bg-darkcard p-6 rounded-lg text-center text-slate-400 dark:text-slate-500">
+                                    <i class="fa-solid fa-glass-water text-3xl mb-2"></i>
+                                    <p>لا توجد سجلات مياه</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 8: ENVIRONMENT (IoT)
+        function renderEnvironment(c) {
+            const env = state.environment;
+            const statusColor = env.temp > 26 ? 'text-red-500' : env.temp < 22 ? 'text-blue-500' : 'text-green-500';
+            const statusText = env.temp > 26 ? 'مرتفعة' : env.temp < 22 ? 'منخفضة' : 'مثالية';
+            
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Controls -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm flex justify-between items-center">
+                        <h3 class="font-bold dark:text-white">مراقبة بيئة الحظيرة</h3>
+                        <button onclick="simulateSensor()" class="text-xs bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors">
+                            <i class="fa-solid fa-rotate ml-1"></i> تحديث الآن
+                        </button>
+                    </div>
+
+                    <!-- Live Meters -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center hover:shadow-md transition-shadow">
+                            <p class="text-xs text-slate-500">درجة الحرارة</p>
+                            <h2 class="text-3xl font-bold ${statusColor}">${env.temp}°C</h2>
+                            <p class="text-xs ${statusColor}">${statusText}</p>
+                            <div class="mt-2 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-blue-500 via-green-500 to-red-500" style="width: ${((env.temp - 15) / 20) * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm text-center hover:shadow-md transition-shadow">
+                            <p class="text-xs text-slate-500">الرطوبة</p>
+                            <h2 class="text-3xl font-bold text-blue-500">${env.humidity}%</h2>
+                            <p class="text-xs ${env.humidity > 70 || env.humidity < 50 ? 'text-yellow-500' : 'text-green-500'}">
+                                ${env.humidity > 70 ? 'عالية' : env.humidity < 50 ? 'منخفضة' : 'مثالية'}
+                            </p>
+                            <div class="mt-2 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-yellow-500 via-green-500 to-blue-500" style="width: ${env.humidity}%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Sensors -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <h4 class="font-bold mb-3 dark:text-white">المستشعرات الإضافية</h4>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="text-center p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                                <p class="text-xs text-slate-500">غاز CO₂</p>
+                                <p class="text-lg font-bold dark:text-white">${env.co2} ppm</p>
+                                <p class="text-xs ${env.co2 > 1000 ? 'text-red-500' : 'text-green-500'}">
+                                    ${env.co2 > 1000 ? 'تحتاج تهوية' : 'مستوى جيد'}
+                                </p>
+                            </div>
+                            <div class="text-center p-3 bg-slate-50 dark:bg-slate-800 rounded-lg">
+                                <p class="text-xs text-slate-500">الأمونيا</p>
+                                <p class="text-lg font-bold dark:text-white">${(Math.random() * 10).toFixed(1)} ppm</p>
+                                <p class="text-xs ${Math.random() > 0.7 ? 'text-red-500' : 'text-green-500'}">${Math.random() > 0.7 ? 'مرتفعة' : 'مستوى آمن'}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chart -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow">
+                        <h4 class="font-bold mb-4 dark:text-white">تغيرات الحرارة والرطوبة (آخر 7 أيام)</h4>
+                        <canvas id="envDetailChart" height="250"></canvas>
+                    </div>
+                    
+                    <!-- Recommendations -->
+                    <div class="bg-yellow-50 dark:bg-yellow-900/20 p-4 rounded-xl border border-yellow-200 dark:border-yellow-800">
+                        <h4 class="font-bold text-yellow-700 dark:text-yellow-300 mb-2">
+                            <i class="fa-solid fa-lightbulb ml-2"></i> توصيات
+                        </h4>
+                        <ul class="text-sm text-yellow-600 dark:text-yellow-400 space-y-1">
+                            ${env.temp > 26 ? '<li>• تقليل كثافة الطيور أو زيادة التهوية</li>' : ''}
+                            ${env.humidity > 70 ? '<li>• تحسين التهوية لتقليل الرطوبة</li>' : ''}
+                            ${env.humidity < 50 ? '<li>• زيادة الرطوبة باستخدام مرذاذ الماء</li>' : ''}
+                            ${!env.temp > 26 && !env.humidity > 70 && !env.humidity < 50 ? '<li>• الظروف البيئية مثالية، استمر على نفس النظام</li>' : ''}
+                        </ul>
+                    </div>
+                </div>
+            `;
+            renderEnvChart('envDetailChart');
+        }
+
+        // SCREEN 9: HEALTH MANAGEMENT
+        function renderHealth(c) {
+            const flock = state.flocks.find(f => f.id === state.currentFlockId);
+            if(!flock) return router('flocks');
+
+            const healthLogs = state.health.filter(h => h.flockId === state.currentFlockId);
+            const vaccines = healthLogs.filter(h => h.type === 'vaccine');
+            const treatments = healthLogs.filter(h => h.type === 'treatment');
+            
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Current Flock Info -->
+                    <div class="bg-gradient-to-l from-green-500 to-green-700 p-4 rounded-xl text-white">
+                        <h3 class="font-bold text-lg mb-1">${flock.name}</h3>
+                        <p class="text-sm text-green-100">إجمالي السجلات الصحية: <span class="font-bold">${healthLogs.length}</span></p>
+                        <p class="text-xs text-green-200">${vaccines.length} تطعيم، ${treatments.length} علاج</p>
+                    </div>
+
+                    <!-- Add Health Record Form -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold mb-3 dark:text-white">إضافة سجل صحي جديد</h3>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">نوع السجل *</label>
+                                <select id="healthType" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-green-500">
+                                    <option value="vaccine">تطعيم/لقاح</option>
+                                    <option value="treatment">علاج/دواء</option>
+                                    <option value="checkup">فحص صحي</option>
+                                    <option value="mortality">تسجيل نفوق</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">اسم اللقاح/العلاج *</label>
+                                <input id="medName" type="text" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-green-500" placeholder="مثال: لقاح نيوكاسل">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">التاريخ *</label>
+                                <input id="medDate" type="date" value="${new Date().toISOString().split('T')[0]}" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-green-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-slate-600 dark:text-slate-300 mb-1">ملاحظات (اختياري)</label>
+                                <textarea id="medNotes" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-green-500" rows="2" placeholder="أي ملاحظات إضافية..."></textarea>
+                            </div>
+                            <button onclick="addHealth()" class="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-xl font-bold shadow-lg shadow-green-500/30 transition-colors">
+                                <i class="fa-solid fa-plus ml-2"></i> تسجيل السجل الصحي
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Health Records -->
+                    <div>
+                        <h4 class="font-bold dark:text-white mb-3">السجلات الصحية</h4>
+                        <div class="space-y-2">
+                            ${healthLogs.length > 0 ? healthLogs.slice().reverse().map(h => {
+                                const typeColors = {
+                                    vaccine: 'bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-300',
+                                    treatment: 'bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300',
+                                    checkup: 'bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300',
+                                    mortality: 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-300'
+                                };
+                                const typeLabels = {
+                                    vaccine: 'تطعيم',
+                                    treatment: 'علاج',
+                                    checkup: 'فحص',
+                                    mortality: 'نفوق'
+                                };
+                                
+                                return `
+                                <div class="bg-white dark:bg-darkcard p-3 rounded-lg border-r-4 border-green-500 dark:text-white border border-slate-100 dark:border-slate-800">
+                                    <div class="flex justify-between items-start mb-2">
+                                        <div>
+                                            <h4 class="font-bold">${h.name}</h4>
+                                            <p class="text-xs text-slate-500">${h.date} • ${typeLabels[h.type] || h.type}</p>
+                                        </div>
+                                        <span class="px-2 py-1 rounded text-xs font-bold ${typeColors[h.type] || 'bg-slate-100 text-slate-700'}">
+                                            ${typeLabels[h.type] || h.type}
+                                        </span>
+                                    </div>
+                                    ${h.notes ? `<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">${h.notes}</p>` : ''}
+                                </div>
+                            `}).join('') : `
+                                <div class="bg-white dark:bg-darkcard p-6 rounded-lg text-center text-slate-400 dark:text-slate-500">
+                                    <i class="fa-solid fa-stethoscope text-3xl mb-2"></i>
+                                    <p>لا توجد سجلات صحية</p>
+                                </div>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN: INVENTORY MANAGEMENT
+        function renderInventory(c) {
+            const lowInventory = state.inventory.filter(item => item.qty <= item.minStock);
+            const totalValue = state.inventory.reduce((total, item) => total + (item.qty * (item.price || 0)), 0);
+            
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Header Stats -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-gradient-to-l from-primary to-teal-700 p-4 rounded-xl text-white">
+                            <p class="text-xs text-teal-100">إجمالي الأصناف</p>
+                            <h3 class="text-2xl font-bold">${state.inventory.length}</h3>
+                        </div>
+                        <div class="bg-gradient-to-l from-orange-500 to-orange-700 p-4 rounded-xl text-white">
+                            <p class="text-xs text-orange-100">قيمة المخزون</p>
+                            <h3 class="text-2xl font-bold">${totalValue.toLocaleString()} ${state.config.currency}</h3>
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-xl dark:text-white">المخزون العام</h3>
+                        <div class="flex gap-2">
+                            <button onclick="addInventoryModal()" class="bg-primary text-white w-10 h-10 rounded-lg shadow-lg hover:bg-teal-700 transition-colors flex items-center justify-center">
+                                <i class="fa-solid fa-plus"></i>
+                            </button>
+                            <button onclick="showInventoryReport()" class="bg-secondary text-white w-10 h-10 rounded-lg shadow-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
+                                <i class="fa-solid fa-chart-column"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Low Stock Alert -->
+                    ${lowInventory.length > 0 ? `
+                        <div class="bg-red-50 dark:bg-red-900/20 p-4 rounded-xl border border-red-200 dark:border-red-800">
+                            <div class="flex items-center mb-2">
+                                <i class="fa-solid fa-triangle-exclamation text-red-500 ml-2"></i>
+                                <h4 class="font-bold text-red-700 dark:text-red-300">تنبيه: أصناف منخفضة المخزون</h4>
+                            </div>
+                            <div class="text-sm text-red-600 dark:text-red-400 space-y-1">
+                                ${lowInventory.map(item => 
+                                    `<p>• ${item.name}: ${item.qty} ${item.unit} (الحد الأدنى: ${item.minStock})</p>`
+                                ).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    <!-- Inventory Items -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${state.inventory.map(item => {
+                            const isLow = item.qty <= item.minStock;
+                            const usage = Math.min(100, (item.qty / (item.minStock * 3)) * 100); // نسبة الاستخدام
+                            const value = (item.qty * (item.price || 0)).toLocaleString();
+                            
+                            return `
+                            <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm hover:shadow-md transition-shadow border border-slate-100 dark:border-slate-700">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div>
+                                        <h4 class="font-bold dark:text-white">${item.name}</h4>
+                                        <p class="text-xs text-slate-400">الوحدة: ${item.unit}</p>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-2xl font-black ${isLow ? 'text-red-500' : 'text-primary'}">${item.qty}</div>
+                                        <p class="text-xs text-slate-500">قيمة: ${value} ${state.config.currency}</p>
+                                    </div>
+                                </div>
+                                
+                                <!-- Usage Bar -->
+                                <div class="mb-2">
+                                    <div class="flex justify-between text-xs text-slate-500 mb-1">
+                                        <span>المخزون</span>
+                                        <span>${usage.toFixed(0)}%</span>
+                                    </div>
+                                    <div class="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                                        <div class="h-full ${isLow ? 'bg-red-500' : usage > 80 ? 'bg-green-500' : 'bg-primary'}" style="width: ${usage}%"></div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Actions -->
+                                <div class="flex gap-2 mt-3">
+                                    <button onclick="adjustInventory(${item.id}, 'add')" class="flex-1 bg-green-500 hover:bg-green-600 text-white py-1 rounded text-sm transition-colors">
+                                        إضافة
+                                    </button>
+                                    <button onclick="adjustInventory(${item.id}, 'remove')" class="flex-1 bg-red-500 hover:bg-red-600 text-white py-1 rounded text-sm transition-colors">
+                                        خصم
+                                    </button>
+                                    <button onclick="editInventory(${item.id})" class="flex-1 bg-slate-500 hover:bg-slate-600 text-white py-1 rounded text-sm transition-colors">
+                                        تعديل
+                                    </button>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 11: REPORTS & ANALYTICS
+        function renderReports(c) {
+            const hasActiveFlocks = state.flocks.filter(f => f.status === 'active').length > 0;
+            
+            c.innerHTML = `
+                <div class="screen active space-y-6">
+                    <!-- Header -->
+                    <div>
+                        <h3 class="font-bold text-xl dark:text-white mb-2">التقارير والتحليلات الذكية</h3>
+                        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">تحليل أداء الدفعات ومقارنتها مع المعايير القياسية</p>
+                    </div>
+
+                    <!-- Quick Stats -->
+                    ${hasActiveFlocks ? `
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">الدفعات النشطة</p>
+                            <h3 class="text-2xl font-bold dark:text-white">${state.flocks.filter(f => f.status === 'active').length}</h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">إجمالي الطيور</p>
+                            <h3 class="text-2xl font-bold dark:text-white">${state.flocks.reduce((a, f) => a + f.count, 0).toLocaleString()}</h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">متوسط النفوق</p>
+                            <h3 class="text-2xl font-bold dark:text-white">
+                                ${(state.flocks.reduce((a, f) => {
+                                    const mortality = f.initialCount ? ((f.initialCount - f.count) / f.initialCount * 100) : 0;
+                                    return a + mortality;
+                                }, 0) / state.flocks.length).toFixed(1)}%
+                            </h3>
+                        </div>
+                        <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center">
+                            <p class="text-xs text-slate-500">إجمالي العلف</p>
+                            <h3 class="text-2xl font-bold dark:text-white">${state.feed.reduce((a, f) => a + f.amount, 0).toLocaleString()} كجم</h3>
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    <!-- Flock Selector -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">اختر دفعة للتحليل التفصيلي</label>
+                        <select id="reportFlockSelect" onchange="updateReportData()" class="w-full bg-slate-50 dark:bg-slate-800 p-3 rounded-xl outline-none dark:text-white border border-slate-200 dark:border-slate-700 focus:border-primary">
+                            <option value="">-- اختر الدفعة --</option>
+                            ${state.flocks.map(f => `
+                                <option value="${f.id}">${f.name} (${f.breed}) - ${f.status === 'active' ? 'نشطة' : 'مكتملة'}</option>
+                            `).join('')}
+                        </select>
+                    </div>
+
+                    <!-- Report Content -->
+                    <div id="reportContent" class="hidden space-y-6">
+                        <!-- 1. KPIs Grid -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center border-b-4 border-red-500">
+                                <p class="text-xs text-slate-400">معدل النفوق</p>
+                                <h3 class="text-2xl font-bold dark:text-white" id="kpi-mortality">0%</h3>
+                            </div>
+                            <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center border-b-4 border-blue-500">
+                                <p class="text-xs text-slate-400">معامل التحويل (FCR)</p>
+                                <h3 class="text-2xl font-bold dark:text-white" id="kpi-fcr">0.00</h3>
+                            </div>
+                            <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center border-b-4 border-orange-500">
+                                <p class="text-xs text-slate-400">تكلفة الكيلو</p>
+                                <h3 class="text-2xl font-bold dark:text-white" id="kpi-cost">0 ${state.config.currency}</h3>
+                            </div>
+                            <div class="bg-white dark:bg-darkcard p-3 rounded-xl shadow-sm text-center border-b-4 border-green-500">
+                                <p class="text-xs text-slate-400">صافي الربح</p>
+                                <h3 class="text-2xl font-bold dark:text-white" id="kpi-profit">0 ${state.config.currency}</h3>
+                            </div>
+                        </div>
+
+                        <!-- 2. Expected vs Actual Weight Chart -->
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                            <h4 class="font-bold mb-4 dark:text-white">مقارنة الوزن الفعلي والمتوقع</h4>
+                            <canvas id="weightChart" height="200"></canvas>
+                        </div>
+
+                        <!-- 3. Summary Table -->
+                        <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                            <h4 class="font-bold mb-4 dark:text-white">تفاصيل الأداء</h4>
+                            <table class="w-full text-sm text-right">
+                                <tr class="border-b dark:border-slate-700">
+                                    <td class="py-2 text-slate-400">العمر الحالي</td>
+                                    <td class="font-bold dark:text-white" id="tbl-age">0 يوم</td>
+                                </tr>
+                                <tr class="border-b dark:border-slate-700">
+                                    <td class="py-2 text-slate-400">الوزن المتوقع</td>
+                                    <td class="font-bold dark:text-white" id="tbl-expected">0 كجم</td>
+                                </tr>
+                                <tr class="border-b dark:border-slate-700">
+                                    <td class="py-2 text-slate-400">الوزن الفعلي</td>
+                                    <td class="font-bold dark:text-white" id="tbl-actual">0 كجم</td>
+                                </tr>
+                                <tr class="border-b dark:border-slate-700">
+                                    <td class="py-2 text-slate-400">إجمالي التكاليف</td>
+                                    <td class="font-bold dark:text-white text-red-500" id="tbl-cost">0 ${state.config.currency}</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2 text-slate-400">إجمالي الإيرادات</td>
+                                    <td class="font-bold dark:text-white text-green-500" id="tbl-revenue">0 ${state.config.currency}</td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    <!-- Empty State -->
+                    <div id="emptyState" class="text-center py-10 text-slate-400 dark:text-slate-500">
+                        <i class="fa-solid fa-chart-line text-4xl mb-3"></i>
+                        <p class="mb-2">يرجى اختيار دفعة لعرض التحليلات</p>
+                        <p class="text-sm">ستظهر هنا تحليلات مفصلة عن أداء الدفعة</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 12: NOTIFICATIONS
+        function renderNotifications(c) {
+            const unreadCount = state.notifications.filter(n => !n.read).length;
+            
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- Header -->
+                    <div class="flex justify-between items-center">
+                        <h3 class="font-bold text-xl dark:text-white">التنبيهات والإشعارات</h3>
+                        ${unreadCount > 0 ? `
+                            <button onclick="markAllAsRead()" class="text-sm text-primary hover:text-teal-700 dark:text-teal-300">
+                                <i class="fa-solid fa-check-double ml-1"></i> تعليم الكل كمقروء
+                            </button>
+                        ` : ''}
+                    </div>
+
+                    <!-- Notifications List -->
+                    <div class="space-y-2">
+                        ${state.notifications.length > 0 ? state.notifications.map(n => `
+                            <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm border ${!n.read ? 'border-primary/30 dark:border-teal-300/30' : 'border-slate-200 dark:border-slate-700'}">
+                                <div class="flex justify-between items-start mb-2">
+                                    <div class="flex items-center gap-2">
+                                        <div class="w-8 h-8 rounded-full ${n.type === 'danger' ? 'bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-300' : n.type === 'warning' ? 'bg-yellow-100 dark:bg-yellow-900 text-yellow-600 dark:text-yellow-300' : 'bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300'} flex items-center justify-center">
+                                            <i class="fa-solid ${n.type === 'danger' ? 'fa-triangle-exclamation' : n.type === 'warning' ? 'fa-exclamation' : 'fa-info'}"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="font-bold dark:text-white">${n.title}</h4>
+                                            <p class="text-xs text-slate-500">${n.time}</p>
+                                        </div>
+                                    </div>
+                                    ${!n.read ? `<span class="w-2 h-2 bg-red-500 rounded-full"></span>` : ''}
+                                </div>
+                                <p class="text-sm text-slate-600 dark:text-slate-400">${n.message}</p>
+                            </div>
+                        `).join('') : `
+                            <div class="bg-white dark:bg-darkcard p-8 rounded-xl shadow-sm text-center">
+                                <i class="fa-solid fa-bell-slash text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+                                <p class="text-slate-400 dark:text-slate-500">لا توجد تنبيهات جديدة</p>
+                                <p class="text-sm text-slate-500 dark:text-slate-600 mt-1">ستظهر هنا أي تنبيهات هامة</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            `;
+        }
+
+        // SCREEN 13: SETTINGS
+        function renderSettings(c) {
+            c.innerHTML = `
+                <div class="screen active space-y-4">
+                    <!-- User Profile -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-12 h-12 bg-primary text-white rounded-full flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-user"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold dark:text-white">المستخدم الحالي</h3>
+                                <p class="text-sm text-slate-500">مدير المزرعة</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- App Settings -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold mb-4 dark:text-white">إعدادات التطبيق</h3>
+                        
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="font-medium dark:text-white">الوضع الداكن</p>
+                                    <p class="text-xs text-slate-500">تفعيل الوضع الداكن</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="darkModeToggle" class="sr-only peer" ${state.config.darkMode ? 'checked' : ''}>
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                                </label>
+                            </div>
+                            
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="font-medium dark:text-white">التنبيهات</p>
+                                    <p class="text-xs text-slate-500">إشعارات بالتنبيهات الهامة</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="notificationsToggle" class="sr-only peer" ${state.config.notificationsEnabled ? 'checked' : ''}>
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                                </label>
+                            </div>
+                            
+                            <div class="flex justify-between items-center">
+                                <span class="font-medium dark:text-white">اللغة</span>
+                                <select class="bg-slate-100 dark:bg-slate-800 p-2 rounded text-sm">
+                                    <option selected>العربية</option>
+                                    <option>English</option>
+                                </select>
+                            </div>
+                            
+                            <div class="flex justify-between items-center">
+                                <span class="font-medium dark:text-white">وحدة الوزن</span>
+                                <select id="weightUnit" class="bg-slate-100 dark:bg-slate-800 p-2 rounded text-sm">
+                                    <option ${state.config.units.weight === 'kg' ? 'selected' : ''}>كيلو (kg)</option>
+                                    <option ${state.config.units.weight === 'ton' ? 'selected' : ''}>طن (ton)</option>
+                                    <option ${state.config.units.weight === 'lb' ? 'selected' : ''}>باوند (lb)</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Management -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold mb-4 dark:text-white">إدارة البيانات</h3>
+                        <div class="space-y-2">
+                            <button onclick="backupData()" class="w-full text-left p-3 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-database text-blue-500 ml-2"></i>
+                                <span class="font-medium dark:text-white">نسخ احتياطي للبيانات</span>
+                            </button>
+                            <button onclick="restoreData()" class="w-full text-left p-3 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-rotate-left text-green-500 ml-2"></i>
+                                <span class="font-medium dark:text-white">استعادة البيانات</span>
+                            </button>
+                            <button onclick="exportData()" class="w-full text-left p-3 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-file-export text-purple-500 ml-2"></i>
+                                <span class="font-medium dark:text-white">تصدير البيانات</span>
+                            </button>
+                            <button onclick="resetData()" class="w-full text-left p-3 rounded-lg bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+                                <i class="fa-solid fa-trash text-red-500 ml-2"></i>
+                                <span class="font-medium dark:text-white">مسح جميع البيانات</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Account -->
+                    <div class="bg-white dark:bg-darkcard p-4 rounded-xl shadow-sm">
+                        <h3 class="font-bold mb-4 dark:text-white">الحساب</h3>
+                        <button onclick="logout()" class="w-full text-left p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors">
+                            <i class="fa-solid fa-right-from-bracket ml-2"></i>
+                            <span class="font-medium">تسجيل الخروج</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // إضافة مستمعين للأزرار
+            document.getElementById('darkModeToggle')?.addEventListener('change', toggleDarkMode);
+            document.getElementById('notificationsToggle')?.addEventListener('change', toggleNotifications);
+            document.getElementById('weightUnit')?.addEventListener('change', changeWeightUnit);
+        }
+
+        // --- 6. HELPER FUNCTIONS & LOGIC ---
+
+        // Charts
+        function renderEnvChart(id) {
+            const ctx = document.getElementById(id);
+            if(!ctx) return;
+            
+            // تدمير الرسم البياني القديم إذا كان موجوداً
+            if(ctx.chart) {
+                ctx.chart.destroy();
+            }
+            
+            ctx.chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: state.environment.history.map(d => `يوم ${d.day}`),
+                    datasets: [
+                        {
+                            label: 'درجة الحرارة',
+                            data: state.environment.history.map(d => d.temp),
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            tension: 0.4,
+                            fill: true
+                        },
+                        {
+                            label: 'الرطوبة',
+                            data: state.environment.history.map(d => d.humidity),
+                            borderColor: '#3b82f6',
+                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                            tension: 0.4,
+                            fill: true,
+                            hidden: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            rtl: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            currentChart = ctx.chart;
+        }
+
+        // دالة مساعدة لتحديث الرسوم البيانية عند اختيار الدفعة
+        function updateReportData() {
+            const flockId = document.getElementById('reportFlockSelect').value;
+            const container = document.getElementById('reportContent');
+            const emptyState = document.getElementById('emptyState');
+
+            if(!flockId) {
+                container?.classList.add('hidden');
+                emptyState?.classList.remove('hidden');
+                return;
+            }
+
+            container?.classList.remove('hidden');
+            emptyState?.classList.add('hidden');
+
+            // استدعاء محرك الحسابات
+            const data = calculateFlockKPIs(parseInt(flockId));
+            
+            if(!data) {
+                container?.classList.add('hidden');
+                emptyState?.classList.remove('hidden');
+                return;
+            }
+
+            // تحديث النصوص
+            document.getElementById('kpi-mortality').innerText = data.mortalityRate.toFixed(1) + '%';
+            document.getElementById('kpi-fcr').innerText = data.fcr;
+            document.getElementById('kpi-cost').innerText = data.costPerKg + ' ' + state.config.currency;
+            document.getElementById('kpi-profit').innerText = data.profit.toLocaleString() + ' ' + state.config.currency;
+            
+            document.getElementById('tbl-age').innerText = data.currentAge + ' يوم';
+            document.getElementById('tbl-expected').innerText = data.expectedWeight + ' كجم';
+            document.getElementById('tbl-actual').innerText = (data.actualWeights[data.actualWeights.length - 1] || 0).toFixed(2) + ' كجم';
+            document.getElementById('tbl-cost').innerText = data.totalCost.toLocaleString() + ' ' + state.config.currency;
+            document.getElementById('tbl-revenue').innerText = data.revenue.toLocaleString() + ' ' + state.config.currency;
+
+            // رسم البيانات
+            renderWeightComparisonChart(data);
+        }
+
+        function renderWeightComparisonChart(data) {
+            const ctx = document.getElementById('weightChart');
+            if(!ctx) return;
+            
+            // تدمير الرسم البياني القديم إذا كان موجوداً
+            if(ctx.chart) {
+                ctx.chart.destroy();
+            }
+            
+            ctx.chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: data.currentAge}, (_, i) => `يوم ${i+1}`),
+                    datasets: [
+                        {
+                            label: 'المتوقع (' + data.breed + ')',
+                            data: data.breedCurve.map(g => (g/1000).toFixed(2)),
+                            borderColor: '#94a3b8',
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'الفعلي (الدفعة)',
+                            data: data.actualWeights,
+                            borderColor: '#0f766e',
+                            backgroundColor: 'rgba(15, 118, 110, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: {
+                        intersect: false,
+                        mode: 'index'
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            rtl: true
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'الوزن (كجم)'
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            currentChart = ctx.chart;
+        }
+
+        // Inventory Functions
+        function addInventoryModal() {
+            const name = prompt("اسم الصنف:");
+            if(name && name.trim()) {
+                const unit = prompt("الوحدة (مثال: كجم، لتر، عبوة):", "كجم");
+                const minStock = parseInt(prompt("الحد الأدنى للمخزون:", "10"));
+                const price = parseFloat(prompt("سعر الوحدة (" + state.config.currency + "):", "0"));
+                
+                state.inventory.push({
+                    id: Date.now(),
+                    name: name.trim(),
+                    qty: 0,
+                    unit: unit || "عدد",
+                    minStock: minStock || 10,
+                    price: price || 0
+                });
+                
+                saveData();
+                router('inventory');
+                addNotification('مخزون', 'تم إضافة صنف جديد: ' + name, 'info');
+            }
+        }
+
+        function adjustInventory(itemId, action) {
+            const item = state.inventory.find(i => i.id === itemId);
+            if(!item) return;
+            
+            const amount = prompt(`كمية ${action === 'add' ? 'الإضافة' : 'الخصم'} (${item.unit}):`, "1");
+            if(amount && !isNaN(amount)) {
+                const qty = parseFloat(amount);
+                if(action === 'add') {
+                    item.qty += qty;
+                } else if(action === 'remove') {
+                    if(item.qty >= qty) {
+                        item.qty -= qty;
+                    } else {
+                        alert('الكمية المتاحة أقل من المطلوب!');
+                        return;
+                    }
+                }
+                
+                // تحقق من المخزون المنخفض
+                if(item.qty <= item.minStock) {
+                    addNotification('تنبيه مخزون', 
+                        `المخزون منخفض: ${item.name} (${item.qty} ${item.unit})`, 
+                        'danger');
+                }
+                
+                saveData();
+                router('inventory');
+            }
+        }
+
+        function editInventory(itemId) {
+            const item = state.inventory.find(i => i.id === itemId);
+            if(!item) return;
+            
+            const newQty = prompt(`الكمية الحالية (${item.unit}):`, item.qty.toString());
+            if(newQty && !isNaN(newQty)) {
+                item.qty = parseFloat(newQty);
+            }
+            
+            const newMin = prompt(`الحد الأدنى (${item.unit}):`, item.minStock.toString());
+            if(newMin && !isNaN(newMin)) {
+                item.minStock = parseInt(newMin);
+            }
+            
+            saveData();
+            router('inventory');
+        }
+
+        function showInventoryReport() {
+            const totalValue = state.inventory.reduce((total, item) => total + (item.qty * (item.price || 0)), 0);
+            const lowStock = state.inventory.filter(item => item.qty <= item.minStock);
+            
+            alert(`تقرير المخزون:\n\n` +
+                  `• إجمالي الأصناف: ${state.inventory.length}\n` +
+                  `• إجمالي القيمة: ${totalValue.toLocaleString()} ${state.config.currency}\n` +
+                  `• الأصناف المنخفضة: ${lowStock.length}\n` +
+                  `${lowStock.length > 0 ? '\nالأصناف المنخفضة:\n' + lowStock.map(item => `  - ${item.name}: ${item.qty} ${item.unit}`).join('\n') : ''}`);
+        }
+
+        // Flock Operations
+        function saveFlock() {
+            const name = document.getElementById('fName').value;
+            const breed = document.getElementById('fBreed').value;
+            const startDate = document.getElementById('fStart').value;
+            const count = parseInt(document.getElementById('fCount').value);
+            const cost = parseFloat(document.getElementById('fCost').value);
+            
+            if(!name || !breed || !startDate || !count || !cost) {
+                alert('يرجى ملء جميع الحقول المطلوبة!');
+                return;
+            }
+            
+            if(count < 100) {
+                alert('الحد الأدنى لعدد الطيور هو 100!');
+                return;
+            }
+            
+            const newFlock = {
+                id: Date.now(),
+                name: name,
+                breed: breed,
+                startDate: startDate,
+                count: count,
+                initialCount: count,
+                cost: cost,
+                status: 'active',
+                weight: 0,
+                weightRecords: [],
+                mortality: 0
+            };
+            
+            state.flocks.push(newFlock);
+            saveData();
+            
+            // إضافة تنبيه
+            addNotification('دفعة جديدة', 
+                `تمت إضافة دفعة جديدة: ${name} (${count} طائر)`, 
+                'info');
+            
+            router('flocks');
+        }
+
+        function markFlockCompleted(flockId) {
+            if(confirm('هل تريد إنهاء هذه الدورة؟ لا يمكن التراجع عن هذا الإجراء.')) {
+                const flock = state.flocks.find(f => f.id === flockId);
+                if(flock) {
+                    flock.status = 'completed';
+                    saveData();
+                    
+                    // تحليل الربحية
+                    const data = calculateFlockKPIs(flockId);
+                    const profitMsg = data && data.profit > 0 ? 
+                        `ربح: ${data.profit.toLocaleString()} ${state.config.currency}` :
+                        `خسارة: ${Math.abs(data?.profit || 0).toLocaleString()} ${state.config.currency}`;
+                    
+                    addNotification('إنهاء دورة', 
+                        `تم إنهاء دورة ${flock.name}. ${profitMsg}`, 
+                        data && data.profit > 0 ? 'info' : 'warning');
+                    
+                    router('flocks');
+                }
+            }
+        }
+
+        function deleteFlock(flockId) {
+            if(confirm('هل أنت متأكد من حذف هذه الدفعة؟ سيتم حذف جميع البيانات المرتبطة بها.')) {
+                const index = state.flocks.findIndex(f => f.id === flockId);
+                if(index !== -1) {
+                    // حذف البيانات المرتبطة
+                    state.feed = state.feed.filter(f => f.flockId !== flockId);
+                    state.water = state.water.filter(w => w.flockId !== flockId);
+                    state.health = state.health.filter(h => h.flockId !== flockId);
+                    
+                    // حذف الدفعة
+                    state.flocks.splice(index, 1);
+                    saveData();
+                    
+                    addNotification('حذف دفعة', 'تم حذف الدفعة بنجاح', 'warning');
+                    router('flocks');
+                }
+            }
+        }
+
+        function addFeedLog() {
+            const amount = document.getElementById('feedAmount').value;
+            const type = document.getElementById('feedType').value;
+            
+            if(!amount || isNaN(amount) || parseFloat(amount) <= 0) {
+                alert('يرجى إدخال كمية صحيحة!');
+                return;
+            }
+            
+            const flock = state.flocks.find(f => f.id === state.currentFlockId);
+            if(!flock) return;
+            
+            state.feed.push({
+                id: Date.now(),
+                flockId: state.currentFlockId,
+                amount: parseFloat(amount),
+                type: type,
+                date: new Date().toLocaleDateString('ar-EG')
+            });
+            
+            saveData();
+            
+            // خصم من المخزون إذا كان العلف موجوداً
+            const feedItem = state.inventory.find(item => 
+                (type === 'starter' && item.name.includes('مبدئي')) ||
+                (type === 'finisher' && item.name.includes('نهائي'))
+            );
+            
+            if(feedItem) {
+                feedItem.qty -= parseFloat(amount);
+                if(feedItem.qty < 0) feedItem.qty = 0;
+            }
+            
+            router('feed');
+        }
+
+        function addWaterLog() {
+            const amount = document.getElementById('waterAmount').value;
+            
+            if(!amount || isNaN(amount) || parseFloat(amount) <= 0) {
+                alert('يرجى إدخال كمية صحيحة!');
+                return;
+            }
+            
+            state.water.push({
+                id: Date.now(),
+                flockId: state.currentFlockId,
+                amount: parseFloat(amount),
+                date: new Date().toLocaleDateString('ar-EG')
+            });
+            
+            saveData();
+            router('water');
+        }
+
+        function addHealth() {
+            const name = document.getElementById('medName').value;
+            const date = document.getElementById('medDate').value;
+            const type = document.getElementById('healthType').value;
+            const notes = document.getElementById('medNotes').value;
+            
+            if(!name || !date) {
+                alert('يرجى إدخال الاسم والتاريخ!');
+                return;
+            }
+            
+            state.health.push({
+                id: Date.now(),
+                flockId: state.currentFlockId,
+                name: name,
+                date: date,
+                type: type,
+                notes: notes
+            });
+            
+            saveData();
+            
+            // إذا كان تطعيماً، خصم من المخزون
+            if(type === 'vaccine') {
+                const vaccineItem = state.inventory.find(item => 
+                    item.name.toLowerCase().includes('لقاح') ||
+                    item.name.toLowerCase().includes(name.toLowerCase())
+                );
+                
+                if(vaccineItem && vaccineItem.qty > 0) {
+                    vaccineItem.qty -= 1;
+                    if(vaccineItem.qty < 0) vaccineItem.qty = 0;
+                }
+            }
+            
+            router('health');
+        }
+
+        // Environment Simulation
+        function simulateSensor() {
+            // تحديث بيانات البيئة
+            state.environment.temp = (20 + Math.random() * 8).toFixed(1);
+            state.environment.humidity = (45 + Math.random() * 25).toFixed(0);
+            state.environment.co2 = Math.floor(300 + Math.random() * 800);
+            
+            // تحديث التاريخ
+            const lastDay = state.environment.history[state.environment.history.length - 1].day;
+            state.environment.history.shift();
+            state.environment.history.push({
+                day: lastDay + 1,
+                temp: parseFloat(state.environment.temp),
+                humidity: parseFloat(state.environment.humidity)
+            });
+            
+            // إضافة تنبيهات إذا لزم الأمر
+            if(state.environment.temp > 26) {
+                addNotification('تنبيه بيئة', 
+                    `درجة الحرارة مرتفعة: ${state.environment.temp}°C. يرجى تحسين التهوية.`, 
+                    'warning');
+            }
+            
+            if(state.environment.humidity > 75) {
+                addNotification('تنبيه بيئة', 
+                    `الرطوبة مرتفعة: ${state.environment.humidity}%. قد تسبب مشاكل تنفسية.`, 
+                    'warning');
+            }
+            
+            if(state.environment.co2 > 1000) {
+                addNotification('تنبيه بيئة', 
+                    `مستوى CO₂ مرتفع: ${state.environment.co2} ppm. تحتاج لتهوية عاجلة.`, 
+                    'danger');
+            }
+            
+            saveData();
+            
+            // إعادة تحميل الشاشة الحالية
+            const currentScreen = historyStack[historyStack.length - 1];
+            if(currentScreen) {
+                router(currentScreen.screen, currentScreen.params);
+            }
+        }
+
+        // Notification Functions
+        function addNotification(title, message, type = 'info') {
+            if(!state.config.notificationsEnabled) return;
+            
+            const notification = {
+                id: Date.now(),
+                title: title,
+                message: message,
+                type: type,
+                time: new Date().toLocaleTimeString('ar-EG', {hour: '2-digit', minute: '2-digit'}),
+                read: false
+            };
+            
+            state.notifications.unshift(notification);
+            updateNotificationBadge();
+            saveData();
+        }
+
+        function updateNotificationBadge() {
+            const badge = document.getElementById('notifBadge');
+            const unreadCount = state.notifications.filter(n => !n.read).length;
+            
+            if(unreadCount > 0) {
+                badge.classList.remove('hidden');
+                badge.innerText = unreadCount > 9 ? '9+' : unreadCount.toString();
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function markAllAsRead() {
+            state.notifications.forEach(n => n.read = true);
+            updateNotificationBadge();
+            saveData();
+            router('notifications');
+        }
+
+        // Settings Functions
+        function toggleDarkMode() {
+            const isDarkMode = document.getElementById('darkModeToggle').checked;
+            state.config.darkMode = isDarkMode;
+            
+            if(isDarkMode) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            
+            saveData();
+        }
+
+        function toggleNotifications() {
+            state.config.notificationsEnabled = document.getElementById('notificationsToggle').checked;
+            saveData();
+        }
+
+        function changeWeightUnit() {
+            const unit = document.getElementById('weightUnit').value;
+            state.config.units.weight = unit === 'كيلو (kg)' ? 'kg' : 
+                                       unit === 'طن (ton)' ? 'ton' : 'lb';
+            saveData();
+        }
+
+        function backupData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `poultry-erp-backup-${new Date().toISOString().split('T')[0]}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            addNotification('نسخ احتياطي', 'تم إنشاء نسخة احتياطية بنجاح', 'info');
+        }
+
+        function restoreData() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                
+                reader.onload = event => {
+                    try {
+                        const restoredState = JSON.parse(event.target.result);
+                        
+                        // دمج البيانات مع الحفاظ على بعض الإعدادات الحالية
+                        Object.keys(restoredState).forEach(key => {
+                            if(key !== 'config') {
+                                state[key] = restoredState[key];
+                            }
+                        });
+                        
+                        saveData();
+                        alert('تم استعادة البيانات بنجاح!');
+                        location.reload();
+                    } catch(err) {
+                        alert('خطأ في تنسيق ملف النسخة الاحتياطية');
+                    }
+                };
+                
+                reader.readAsText(file);
+            };
+            
+            input.click();
+        }
+
+        function exportData() {
+            const dataStr = JSON.stringify(state, null, 2);
+            const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+            
+            const exportFileDefaultName = `poultry-erp-data-${new Date().toISOString().split('T')[0]}.json`;
+            
+            const linkElement = document.createElement('a');
+            linkElement.setAttribute('href', dataUri);
+            linkElement.setAttribute('download', exportFileDefaultName);
+            linkElement.click();
+            
+            addNotification('تصدير بيانات', 'تم تصدير جميع البيانات بنجاح', 'info');
+        }
+
+        function resetData() {
+            if(confirm('⚠️ تحذير: سيتم مسح جميع البيانات! هل أنت متأكد؟')) {
+                if(confirm('هل أنت متأكد تماماً؟ لا يمكن استعادة البيانات بعد المسح!')) {
+                    localStorage.clear();
+                    location.reload();
+                }
+            }
+        }
+
+        function logout() {
+            if(confirm('هل تريد تسجيل الخروج؟')) {
+                localStorage.removeItem('poultry_login');
+                localStorage.removeItem('poultry_data');
+                location.reload();
+            }
+        }
+
+        // Data Management
+        function saveData() {
+            try {
+                localStorage.setItem('poultry_data', JSON.stringify(state));
+            } catch(err) {
+                console.error('خطأ في حفظ البيانات:', err);
+                addNotification('خطأ', 'فشل في حفظ البيانات المحلية', 'danger');
+            }
+        }
+
+        function loadSavedData() {
+            try {
+                const saved = localStorage.getItem('poultry_data');
+                if(saved) {
+                    const parsed = JSON.parse(saved);
+                    
+                    // دمج البيانات المحفوظة مع البيانات الافتراضية
+                    Object.keys(parsed).forEach(key => {
+                        if(Array.isArray(parsed[key])) {
+                            state[key] = [...parsed[key]];
+                        } else if(typeof parsed[key] === 'object') {
+                            state[key] = {...state[key], ...parsed[key]};
+                        } else {
+                            state[key] = parsed[key];
+                        }
+                    });
+                }
+            } catch(err) {
+                console.error('خطأ في تحميل البيانات المحفوظة:', err);
+            }
+        }
+    </script>
+</body>
+</html>
